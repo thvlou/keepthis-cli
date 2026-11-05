@@ -1,0 +1,12 @@
+{
+  "name": "@keepthis/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Measurement, diff and verdict engine shared by KeepThis for Chrome and KeepThis CLI.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

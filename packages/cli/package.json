@@ -1,0 +1,27 @@
+{
+  "name": "keepthis",
+  "version": "0.1.0",
+  "description": "A UX regression guard for AI-powered UI changes — terminal edition for coding agents.",
+  "type": "module",
+  "bin": {
+    "keepthis": "dist/cli.js",
+    "keepthis-mcp": "dist/mcp.js"
+  },
+  "files": ["dist", "assets"],
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^7.2.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "axe-core": "^4.10.0",
+    "commander": "^13.0.0",
+    "playwright": "^1.49.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@keepthis/core": "0.1.0",
+    "tsup": "^8.3.0"
+  },
+  "engines": { "node": ">=20" }
+}

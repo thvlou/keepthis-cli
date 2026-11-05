@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+# Local demo state created by `npm run e2e`
+examples/demo-site/.keepthis/
+examples/demo-site/.claude/
+examples/demo-site/.mcp.json

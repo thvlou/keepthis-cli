@@ -1,0 +1,23 @@
+{
+  "name": "keepthis-cli-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "description": "KeepThis CLI — a UX regression guard for AI-powered UI changes, for coding agents.",
+  "type": "module",
+  "workspaces": ["packages/core", "packages/cli"],
+  "scripts": {
+    "build": "npm run build -w keepthis",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit",
+    "test": "vitest run",
+    "demo": "node examples/demo-site/server.mjs",
+    "demo:changed": "node examples/demo-site/server.mjs --state changed",
+    "e2e": "tsx scripts/e2e.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "jsdom": "^30.0.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.11"
+  }
+}
