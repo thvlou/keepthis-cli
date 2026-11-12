@@ -30,6 +30,7 @@ import { resolveRoute } from "./capture";
 import { checkAll } from "./commands/check";
 import { describeCheck } from "./commands/guardrails";
 import { agentResultText } from "./format";
+import { newTimings, recordCheck } from "./metrics";
 import { Store, requireProjectRoot, type Proposal } from "./store";
 
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
@@ -90,7 +91,10 @@ server.registerTool(
     safely(async () => {
       const { store, list } = await records(route);
       if (list.length === 0) return text("No baseline to check against.");
-      const results = await checkAll(store, list);
+      const started = performance.now();
+      const timings = newTimings();
+      const results = await checkAll(store, list, timings);
+      await recordCheck(store, { trigger: "mcp", totalMs: Math.round(performance.now() - started), timings, results }).catch(() => undefined);
       return text(results.map(agentResultText).join("\n\n"));
     }),
 );

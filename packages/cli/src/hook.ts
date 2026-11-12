@@ -15,7 +15,7 @@ import type { CheckResult } from "@keepthis/core";
 import { agentViolationMessage, oneLine } from "./format";
 import type { HookSession } from "./store";
 
-export type HookInput = { session_id?: string; stop_hook_active?: boolean };
+export type HookInput = { session_id?: string; transcript_path?: string; stop_hook_active?: boolean };
 
 export type HookOutput =
   | { decision: "block"; reason: string; systemMessage?: string }
@@ -52,21 +52,24 @@ export function decideHook(
   if (!signature) {
     return {
       output: { systemMessage: oneLine(results) },
-      nextSession: { sessionId, signature: null, count: 0 },
+      nextSession: { sessionId, signature: null, count: 0, total: 0 },
     };
   }
 
   const sameAsBefore = session.sessionId === sessionId && session.signature === signature;
   const count = sameAsBefore ? session.count : 0;
+  // Consecutive blocks in this session regardless of which guardrail: a fix
+  // that trades one violation for another must not keep the agent looping.
+  const total = session.sessionId === sessionId ? (session.total ?? session.count) : 0;
 
-  if (count >= retryCap) {
+  if (count >= retryCap || total >= retryCap * 2) {
     // AG-04: the agent has tried and the same guardrail is still broken.
     // Stop forcing it; the user decides whether to fix by hand or accept.
     return {
       output: {
-        systemMessage: `KeepThis: the same must guardrail is still violated after ${count} attempt(s). Handing over to you — run \`keepthis report\` to review, or \`keepthis accept\` if the change is intended.`,
+        systemMessage: `KeepThis: must guardrails are still violated after ${Math.max(count, total)} attempt(s). Handing over to you — run \`keepthis report\` to review, or \`keepthis accept\` if the change is intended.`,
       },
-      nextSession: { sessionId, signature, count },
+      nextSession: { sessionId, signature, count, total },
     };
   }
 
@@ -76,6 +79,6 @@ export function decideHook(
       reason: agentViolationMessage(results),
       systemMessage: `${oneLine(results)} — asking the agent to fix (attempt ${count + 1}/${retryCap})`,
     },
-    nextSession: { sessionId, signature, count: count + 1 },
+    nextSession: { sessionId, signature, count: count + 1, total: total + 1 },
   };
 }

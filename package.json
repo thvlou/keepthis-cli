@@ -4,14 +4,20 @@
   "version": "0.1.0",
   "description": "KeepThis CLI — a UX regression guard for AI-powered UI changes, for coding agents.",
   "type": "module",
-  "workspaces": ["packages/core", "packages/cli"],
+  "workspaces": [
+    "packages/core",
+    "packages/cli"
+  ],
   "scripts": {
     "build": "npm run build -w keepthis",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit && tsc -p bench --noEmit",
     "test": "vitest run",
     "demo": "node examples/demo-site/server.mjs",
     "demo:changed": "node examples/demo-site/server.mjs --state changed",
-    "e2e": "tsx scripts/e2e.ts"
+    "e2e": "tsx scripts/e2e.ts",
+    "bench:setup": "tsx bench/setup.ts",
+    "bench": "tsx bench/run.ts",
+    "bench:analyze": "tsx bench/analyze.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -58,6 +58,8 @@ export type HookSession = {
   sessionId: string | null;
   signature: string | null;
   count: number;
+  /** Consecutive blocks in this session for any violation (older files lack it). */
+  total?: number;
 };
 
 /** Walks up from `start` to the nearest directory containing `.keepthis/`. */

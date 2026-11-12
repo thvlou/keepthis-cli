@@ -35,7 +35,7 @@ function result(verdicts: Verdict[], status: CheckResult["status"] = "violation"
   };
 }
 
-const fresh = { sessionId: null, signature: null, count: 0 };
+const fresh = { sessionId: null, signature: null, count: 0, total: 0 };
 
 describe("decideHook", () => {
   it("lets the agent stop when every guardrail held", () => {
@@ -64,6 +64,12 @@ describe("decideHook", () => {
     const { output } = decideHook(results, { session_id: "s" }, { sessionId: "s", signature: sig, count: 2 }, 2);
     expect("decision" in output).toBe(false);
     expect(output.systemMessage).toContain("Handing over");
+  });
+
+  it("hands over when violations keep changing (overall cap = 2 × retryCap)", () => {
+    const results = [result([verdict("violated", "must", "g3")])];
+    const { output } = decideHook(results, { session_id: "s" }, { sessionId: "s", signature: "other", count: 1, total: 4 }, 2);
+    expect("decision" in output).toBe(false);
   });
 
   it("starts counting again for a different violation or session", () => {

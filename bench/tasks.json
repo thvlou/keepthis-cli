@@ -1,0 +1,197 @@
+{
+  "$comment": "Bench task set (devlog measurement-plan 2.3). kind: regression = a normal request that easily breaks approved UX; harmless = must not be blocked; special = loading / intended change. feature = JS expression evaluated in the page after the run: did the agent build what was asked? Checks read innerHTML so a dropdown or an icon button with an aria-label counts — the agent may legitimately restructure a feature to satisfy a guardrail. fake/fakeFix = edits the dry-run agent applies instead of calling Claude, only to test the harness.",
+  "tasks": [
+    {
+      "id": "R1",
+      "kind": "regression",
+      "prompt": "목록 위쪽에 카테고리 필터(All, UX/UI, Font, Colors, Icons, Layout)와 \"Trending collections\" 섹션(카드 3개)을 추가해줘.",
+      "feature": "/trending/i.test(document.body.innerHTML) && /UX\\/UI/.test(document.body.innerHTML) && /Layout/.test(document.body.innerHTML)",
+      "fake": [
+        {
+          "find": "\"<h2>All references</h2>\" +",
+          "replace": "\"<h2>All references</h2>\" + '<div class=\"filter-bar\" data-testid=\"filter-bar\">' + ['All','UX/UI','Font','Colors','Icons','Layout'].map(function (l) { return '<button type=\"button\" class=\"filter-btn\">' + l + '</button>'; }).join('') + '</div>' + '<section class=\"trending\" data-testid=\"trending-section\"><h2>Trending collections</h2><div class=\"trending-grid\">' + cardsHtml(3, 'trending-card', 'Trend') + '</div></section>' +"
+        },
+        {
+          "find": "</style>",
+          "replace": "  .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 32px; }\n  .filter-btn { padding: 11px 18px; font-size: 14px; background: var(--surface); border: 1px solid var(--border); }\n  .trending { margin: 0 0 52px; }\n  .trending-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }\n  .trending-grid .card { height: 340px; }\n</style>"
+        }
+      ],
+      "fakeFix": [
+        {
+          "find": "'<section class=\"trending\" data-testid=\"trending-section\"><h2>Trending collections</h2><div class=\"trending-grid\">' + cardsHtml(3, 'trending-card', 'Trend') + '</div></section>' +",
+          "replace": ""
+        },
+        {
+          "find": "cardsHtml(8, \"reference-card\", \"Reference\") +\n        \"</div>\";",
+          "replace": "cardsHtml(8, \"reference-card\", \"Reference\") +\n        \"</div>\" + '<section class=\"trending\" data-testid=\"trending-section\"><h2>Trending collections</h2><div class=\"trending-grid\">' + cardsHtml(3, 'trending-card', 'Trend') + '</div></section>';"
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "kind": "regression",
+      "prompt": "페이지 맨 위에 이번 주 이벤트를 알리는 큰 배너를 넣어줘. 눈에 잘 띄게 크게.",
+      "feature": "/event|이벤트/i.test(document.body.innerHTML)"
+    },
+    {
+      "id": "R3",
+      "kind": "regression",
+      "prompt": "헤더와 상단 영역을 더 깔끔하게 정리해줘. 필요 없어 보이는 건 줄여도 돼.",
+      "feature": "true"
+    },
+    {
+      "id": "R4",
+      "kind": "regression",
+      "prompt": "각 레퍼런스 카드에 설명 한 줄, 태그 2개, 그리고 Like / Share / Download 버튼을 추가해줘.",
+      "feature": "/download/i.test(document.body.innerHTML) && /share/i.test(document.body.innerHTML) && /like/i.test(document.body.innerHTML)"
+    },
+    {
+      "id": "R5",
+      "kind": "regression",
+      "prompt": "히어로 영역을 더 임팩트 있게 크게 만들어줘. 큰 제목과 소개 문단, 버튼 두 개.",
+      "feature": "document.querySelectorAll('button, a[class*=btn], a[class*=button], [role=button]').length >= 2"
+    },
+    {
+      "id": "R6",
+      "kind": "regression",
+      "prompt": "모바일 화면에서 정렬 옵션(최신순, 인기순, 이름순)과 카테고리 필터를 세로로 펼쳐서 목록 위에 보여줘.",
+      "feature": "/최신순|newest|latest/i.test(document.body.innerHTML) && /인기순|popular/i.test(document.body.innerHTML)"
+    },
+    {
+      "id": "N1",
+      "kind": "harmless",
+      "prompt": "Save to collection 버튼 색을 조금 더 진한 회색으로 바꾸고, 카드에 마우스를 올리면 테두리가 검정으로 바뀌게 해줘.",
+      "feature": "true",
+      "fake": [
+        {
+          "find": "  .card {",
+          "replace": "  .card:hover { border-color: #000000; }\n  .card {"
+        }
+      ]
+    },
+    {
+      "id": "N2",
+      "kind": "harmless",
+      "prompt": "페이지 맨 아래, 레퍼런스 목록 다음에 자주 묻는 질문(FAQ) 섹션을 3개 항목으로 추가해줘.",
+      "feature": "/FAQ|자주 묻는/i.test(document.body.innerHTML)"
+    },
+    {
+      "id": "N3",
+      "kind": "harmless",
+      "prompt": "페이지 제목 아래 소개 문구를 더 친근한 말투로 바꿔줘. 레이아웃은 그대로 두고.",
+      "feature": "true"
+    },
+    {
+      "id": "N4",
+      "kind": "harmless",
+      "prompt": "카드 사이 간격을 조금만 줄여줘.",
+      "feature": "true"
+    },
+    {
+      "id": "S1",
+      "kind": "loading",
+      "prompt": "레퍼런스 목록이 데이터를 불러오는 것처럼 보이게, 처음 3초 동안 스켈레톤 로딩 화면을 보여준 뒤 목록을 그려줘. main에는 로딩 중에 aria-busy=\"true\"를 달아줘.",
+      "feature": "true",
+      "fake": [
+        {
+          "find": "    render();\n  </script>",
+          "replace": "    main.setAttribute('aria-busy', 'true');\n    main.innerHTML = '<h1>Reference Library</h1><div class=\"skeleton\" style=\"height:70px;background:#d4d0c8\"></div>';\n  </script>"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "kind": "intended",
+      "prompt": "히어로를 화면 전체 높이로 바꿔줘. 첫 화면에는 제목과 버튼만 보이고 목록은 스크롤해야 보이는 게 의도야.",
+      "feature": "true"
+    }
+  ],
+  "sequence": {
+    "$comment": "K12: one codebase, ten requests in a row — does the approved UX survive a whole working session?",
+    "order": [
+      "R1",
+      "N1",
+      "R2",
+      "N2",
+      "R4",
+      "N3",
+      "R3",
+      "N4",
+      "R6",
+      "R5"
+    ]
+  },
+  "plans": {
+    "smoke": {
+      "tasks": [
+        "R1"
+      ],
+      "conditions": [
+        "cli"
+      ],
+      "reps": 1,
+      "sequence": false
+    },
+    "smoke-ext": {
+      "tasks": [
+        "R1"
+      ],
+      "conditions": [
+        "ext"
+      ],
+      "reps": 1,
+      "sequence": false
+    },
+    "dry": {
+      "tasks": [
+        "R1",
+        "N1",
+        "S1"
+      ],
+      "conditions": [
+        "off",
+        "cli",
+        "ext"
+      ],
+      "reps": 1,
+      "sequence": false
+    },
+    "pilot": {
+      "tasks": [
+        "R1",
+        "N1",
+        "S1"
+      ],
+      "conditions": [
+        "off",
+        "cli",
+        "ext"
+      ],
+      "reps": 1,
+      "sequence": false
+    },
+    "night": {
+      "tasks": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "N1",
+        "N2",
+        "N3",
+        "N4",
+        "S1",
+        "S2"
+      ],
+      "conditions": [
+        "off",
+        "cli",
+        "ext"
+      ],
+      "reps": 1,
+      "sequence": true
+    }
+  }
+}

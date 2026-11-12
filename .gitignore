@@ -7,3 +7,7 @@ dist/
 examples/demo-site/.keepthis/
 examples/demo-site/.claude/
 examples/demo-site/.mcp.json
+
+# Bench workspaces and results (results may contain local paths and session data)
+bench/.work/
+bench/results/

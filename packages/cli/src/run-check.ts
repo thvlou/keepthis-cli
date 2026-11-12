@@ -2,13 +2,18 @@
 
 import type { Browser } from "playwright";
 import { evaluateRoute, type BaselineRecordV2, type CheckResult, type ViewportInput } from "@keepthis/core";
-import { captureAll, parseViewport } from "./capture";
+import { capturePage, parseViewport, type CaptureOutcome } from "./capture";
+import type { Timings } from "./metrics";
 import type { Store } from "./store";
 
-export async function checkRoute(store: Store, record: BaselineRecordV2, browser: Browser): Promise<CheckResult> {
+export async function checkRoute(store: Store, record: BaselineRecordV2, browser: Browser, timings?: Timings): Promise<CheckResult> {
   const route = record.route;
-  const viewports = record.captures.map((c) => parseViewport(c.viewport));
-  const outcomes = await captureAll(browser, route, viewports);
+  const outcomes: CaptureOutcome[] = [];
+  for (const capture of record.captures) {
+    const started = performance.now();
+    outcomes.push(await capturePage(browser, route, parseViewport(capture.viewport)));
+    if (timings) timings.captureMs[`${route.routeKey}@${capture.viewport}`] = Math.round(performance.now() - started);
+  }
 
   const inputs: ViewportInput[] = [];
   for (const capture of record.captures) {
@@ -26,7 +31,9 @@ export async function checkRoute(store: Store, record: BaselineRecordV2, browser
     });
   }
 
+  const evaluated = performance.now();
   const result = evaluateRoute({ route, baselineRoute: record.route, guardrails: record.guardrails, viewports: inputs });
+  if (timings) timings.evaluateMs[route.routeKey] = Math.round(performance.now() - evaluated);
   await store.writeLastCheck(result);
   return result;
 }

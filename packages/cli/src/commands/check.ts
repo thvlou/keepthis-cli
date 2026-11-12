@@ -9,7 +9,8 @@ import type { BaselineRecordV2, CheckResult } from "@keepthis/core";
 import { launchBrowser, resolveRoute } from "../capture";
 import { EXIT, KeepThisError } from "../errors";
 import { humanResult } from "../format";
-import { decideHook, parseHookInput } from "../hook";
+import { decideHook, parseHookInput, type HookOutput } from "../hook";
+import { newTimings, recordCheck, type Timings } from "../metrics";
 import { checkRoute } from "../run-check";
 import { Store, findProjectRoot } from "../store";
 
@@ -31,12 +32,14 @@ export async function selectBaselines(store: Store, routeArg: string | undefined
   return [record];
 }
 
-export async function checkAll(store: Store, records: BaselineRecordV2[]): Promise<CheckResult[]> {
+export async function checkAll(store: Store, records: BaselineRecordV2[], timings?: Timings): Promise<CheckResult[]> {
   if (records.length === 0) return [];
+  const launched = performance.now();
   const browser = await launchBrowser();
+  if (timings) timings.launchMs = Math.round(performance.now() - launched);
   try {
     const results: CheckResult[] = [];
-    for (const record of records) results.push(await checkRoute(store, record, browser));
+    for (const record of records) results.push(await checkRoute(store, record, browser, timings));
     return results;
   } finally {
     await browser.close();
@@ -55,21 +58,41 @@ async function runHook(): Promise<number> {
   // Not a KeepThis project, or nothing approved yet: stay out of the way.
   if (!root) return EXIT.pass;
   const store = new Store(root);
+  const started = performance.now();
+  const timings = newTimings();
+  const meta = { sessionId: input.session_id ?? null, transcriptPath: input.transcript_path ?? null };
   try {
     const config = await store.readConfig();
     const records = await store.listBaselines();
     if (records.length === 0) return EXIT.pass;
-    const results = await checkAll(store, records);
+    const results = await checkAll(store, records, timings);
     const session = await store.readHookSession();
     const { output, nextSession } = decideHook(results, input, session, config.retryCap);
     await store.writeHookSession(nextSession);
     process.stdout.write(JSON.stringify(output));
+    await recordCheck(store, {
+      trigger: "hook",
+      totalMs: Math.round(performance.now() - started),
+      timings,
+      results,
+      decision: hookDecision(output),
+      attempt: nextSession.count,
+      ...meta,
+    }).catch(() => undefined);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     process.stdout.write(JSON.stringify({ systemMessage: `KeepThis could not check this turn: ${message}` }));
+    await recordCheck(store, { trigger: "hook", totalMs: Math.round(performance.now() - started), timings, results: [], decision: "error", error: message, ...meta }).catch(
+      () => undefined,
+    );
   }
   // The decision travels in the JSON above; exit 0 so Claude Code reads it.
   return EXIT.pass;
+}
+
+function hookDecision(output: HookOutput): "block" | "pass" | "handover" {
+  if ("decision" in output) return "block";
+  return output.systemMessage.includes("Handing over") ? "handover" : "pass";
 }
 
 export async function runCheck(routeArg: string | undefined, opts: CheckOptions): Promise<number> {
@@ -84,7 +107,10 @@ export async function runCheck(routeArg: string | undefined, opts: CheckOptions)
     else console.log("No baselines yet. Run `keepthis baseline /` once the page looks right.");
     return EXIT.pass;
   }
-  const results = await checkAll(store, records);
+  const started = performance.now();
+  const timings = newTimings();
+  const results = await checkAll(store, records, timings);
+  await recordCheck(store, { trigger: "cli", totalMs: Math.round(performance.now() - started), timings, results }).catch(() => undefined);
   if (opts.json) process.stdout.write(JSON.stringify(results, null, 2) + "\n");
   else {
     console.log(results.map(humanResult).join("\n\n"));
