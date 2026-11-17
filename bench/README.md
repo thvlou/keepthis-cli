@@ -26,17 +26,19 @@ npm run bench -- --plan dry  # 하네스 점검 (Claude·Gemini 호출 없음, �
 
 ```bash
 # 확인용 (몇 센트): 실제 claude -p + hook 경로
-npm run bench -- --plan smoke --model claude-haiku-5-5 --budget 1
+npm run bench -- --plan smoke --model claude-haiku-5-5 --budget 1 --go
 
 # EXT 경로 확인: Gemini 키가 필요하다 (아래 "환경 변수")
-npm run bench -- --plan smoke-ext --model claude-haiku-5-5 --budget 1
+npm run bench -- --plan smoke-ext --model claude-haiku-5-5 --budget 1 --go
 
 # 파일럿 9회 → 밤 실측 36회 + 연속 세션 3개
-npm run bench -- --plan pilot
-npm run bench -- --plan night
+npm run bench -- --plan pilot --go
+npm run bench -- --plan night --go
 
 npm run bench:analyze            # 가장 최근 배치의 KPI 표
 ```
+
+실제 에이전트(`claude -p`)를 쓰는 계획은 **`--go` 없이는 시작하지 않는다** — Claude 사용량과 Gemini 한도를 쓰므로 실수로 돌지 않게 막는다. `dry`는 필요 없다.
 
 옵션: `--model`(기본 `claude-sonnet-5-5`) `--effort`(기본 `medium`) `--budget <USD, claude 호출당 상한>` `--timeout-min` `--only R1,N1` `--conds cli,ext` `--seed` `--keep`(작업 폴더 보존) `--no-sequence`
 
@@ -46,13 +48,15 @@ npm run bench:analyze            # 가장 최근 배치의 KPI 표
 |---|---|
 | `GEMINI_API_KEY` | `ext` 조건의 Check Changes (확장과 같은 BYOK 키). 없으면 `ext`는 검사를 건너뛴다. 호출이 실패하면 30초·90초 뒤 재시도하고, 그래도 실패한 실행은 확장의 탐지 수치에서 제외한다(놓친 것으로 세지 않음). 파일·로그·결과에 기록하지 않는다 |
 | `GEMINI_MODEL` | 기본 `gemini-3.6-flash` (확장과 동일) |
+| `BENCH_GEMINI_MAX` | 배치 하나의 Gemini 분석 상한 (기본 200). 키의 프로젝트에 결제가 켜져 있을 때를 대비한 안전장치. 넘으면 그 EXT 검사는 실패로 제외된다 |
 | `CLAUDE_BIN` | `claude` 실행 파일 경로 (Windows 기본: npm 전역 설치 위치의 `claude.exe`) |
 | `BENCH_PORT` | 대상 앱 포트 (기본 5199). routeKey에 포트가 들어가므로 실행은 하나씩 순서대로 |
 
 ### 밤에 돌릴 때
 
 - 절전 모드를 끈다 (Windows: 설정 → 전원 → 절전 "안 함", 또는 `powercfg /change standby-timeout-ac 0`).
-- Chrome이 자동 업데이트되면 캡처 브라우저 버전이 바뀐다. 고정하려면 `npx playwright install chromium`(배치 정보에 버전이 기록된다).
+- Chrome이 자동 업데이트되면 캡처 브라우저 버전이 바뀐다. 고정하려면 `npx playwright install chromium` 후 **`npm run bench:setup`을 다시 실행**한다. 내장 Chromium이 있으면 그것이 먼저 쓰이므로, 템플릿을 다시 만들지 않으면 Baseline과 검사의 브라우저가 달라져 렌더링 차이만으로 거짓 위반이 생길 수 있다(배치 정보에 버전이 기록된다).
+- `claude -p`는 로그인한 Claude 구독 사용량을 쓴다. 하네스는 피실험 에이전트에 `ANTHROPIC_API_KEY`·`ANTHROPIC_AUTH_TOKEN`·Bedrock/Vertex 설정·`GEMINI_API_KEY`를 넘기지 않는다(API 과금 경로 차단). 시작 전에 `/usage`로 남은 한도를 확인하고, claude.ai 설정에서 추가 사용량(extra usage)이 꺼져 있는지 확인한다.
 - 실행 중 KeepThis 코드를 바꾸지 않는다. 바꾸면 새 배치로 처음부터.
 
 ## 작업 (`tasks.json`)

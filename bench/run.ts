@@ -41,7 +41,7 @@ import {
   type Condition,
   type Task,
 } from "./lib/common";
-import { EXT_OPS, extCheck, hasGeminiKey, type ExtCheck } from "./lib/ext-check";
+import { EXT_OPS, GEMINI_MAX_ANALYSES, extCheck, geminiAnalysesUsed, hasGeminiKey, type ExtCheck } from "./lib/ext-check";
 import { launchBrowser } from "../packages/cli/src/capture";
 
 // ---- options ----------------------------------------------------------------
@@ -69,6 +69,31 @@ const CLAUDE_BIN =
   (process.platform === "win32"
     ? path.join(process.env.APPDATA ?? "", "npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe")
     : "claude");
+
+// ---- safety locks (2026-11-17) ------------------------------------------------
+// A real-agent run spends Claude usage and Gemini quota, so it never starts by
+// accident: it needs an explicit --go from the person running it. The dry plan
+// (fake agent, no Claude / Gemini) needs nothing.
+if (AGENT === "claude" && !process.argv.includes("--go")) {
+  console.error(
+    `Refusing to start plan "${PLAN}" with the real agent: it uses Claude usage and Gemini quota.\n` +
+      `Re-run with --go when you mean it, e.g. npm run bench -- --plan ${PLAN} --go`,
+  );
+  process.exit(2);
+}
+
+/**
+ * The agent under test never sees API-billing credentials: `claude -p` must run
+ * on the signed-in subscription, never on an API key, and it has no use for the
+ * Gemini key. Undefined values are dropped by child_process.spawn.
+ */
+const BILLING_ENV_STRIP: NodeJS.ProcessEnv = {
+  ANTHROPIC_API_KEY: undefined,
+  ANTHROPIC_AUTH_TOKEN: undefined,
+  CLAUDE_CODE_USE_BEDROCK: undefined,
+  CLAUDE_CODE_USE_VERTEX: undefined,
+  GEMINI_API_KEY: undefined,
+};
 
 // ---- helpers ----------------------------------------------------------------
 
@@ -154,7 +179,7 @@ async function runClaude(ws: string, cond: Condition, mcpConfig: string | null, 
     ...(EFFORT ? ["--effort", EFFORT] : []),
     ...(resume ? ["--resume", resume] : []),
   ];
-  const r = await runCmd(CLAUDE_BIN, args, { cwd: ws, env: agentEnv(runId), timeoutMs: TIMEOUT_MIN * 60_000 });
+  const r = await runCmd(CLAUDE_BIN, args, { cwd: ws, env: { ...BILLING_ENV_STRIP, ...agentEnv(runId) }, timeoutMs: TIMEOUT_MIN * 60_000 });
   try {
     const out = JSON.parse(r.stdout) as {
       session_id?: string;
@@ -224,7 +249,7 @@ async function extLoop(ws: string, mcpConfig: string | null, task: Task, runId: 
     // leaves it out of the extension's detection numbers.
     let check = await extCheck(record, baselineShot);
     for (const waitMs of [30_000, 90_000]) {
-      if (check.ok) break;
+      if (check.ok || check.error?.startsWith("bench Gemini cap")) break;
       loop.checks.push(check);
       await new Promise((r) => setTimeout(r, waitMs));
       check = await extCheck(record, baselineShot);
@@ -450,6 +475,7 @@ await writeFile(
       keepthisCommit: keepthisSha,
       templateBaseline: template.baselineHash,
       gemini: hasGeminiKey() ? (process.env.GEMINI_MODEL ?? "gemini-3.6-flash") : "not configured — ext runs skip Check Changes",
+      geminiMaxAnalyses: GEMINI_MAX_ANALYSES,
       seed: SEED,
       order: runs.map((r) => `${r.task.id}-${r.cond}-${r.rep}`),
       sequence: plan.sequence && !NO_SEQUENCE ? file.sequence.order : [],
@@ -467,5 +493,5 @@ if (plan.sequence && !NO_SEQUENCE) {
   for (const cond of conditions) await runSequence(batchDir, order, cond);
 }
 const batch = JSON.parse(await readFile(path.join(batchDir, "batch.json"), "utf8"));
-await writeFile(path.join(batchDir, "batch.json"), JSON.stringify({ ...batch, finishedAt: new Date().toISOString() }, null, 2));
+await writeFile(path.join(batchDir, "batch.json"), JSON.stringify({ ...batch, geminiAnalysesUsed: geminiAnalysesUsed(), finishedAt: new Date().toISOString() }, null, 2));
 console.log(`Done. Results: ${batchDir}\nNext: npm run bench:analyze -- ${batchId}`);

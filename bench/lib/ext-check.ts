@@ -40,6 +40,17 @@ export function hasGeminiKey(): boolean {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
+/**
+ * Hard cap on Gemini analyses per batch process — a backstop in case the key's
+ * project ever has billing on. A normal night run needs well under this; past
+ * it, ext checks fail and those runs are excluded (never counted as misses).
+ */
+export const GEMINI_MAX_ANALYSES = Number(process.env.BENCH_GEMINI_MAX ?? 200);
+let geminiAnalyses = 0;
+export function geminiAnalysesUsed(): number {
+  return geminiAnalyses;
+}
+
 export async function extCheck(record: BaselineRecordV2, baselineScreenshot: Uint8Array): Promise<ExtCheck> {
   const capture = record.captures.find((c) => c.viewport === EXT_VIEWPORT);
   if (!capture) return { ok: false, error: "no desktop capture in baseline", analysisMs: 0, captureMs: 0, issues: [], preserved: [] };
@@ -55,6 +66,11 @@ export async function extCheck(record: BaselineRecordV2, baselineScreenshot: Uin
   const guardrails = record.guardrails
     .filter((g) => !g.viewports || g.viewports.includes(EXT_VIEWPORT))
     .map(({ check: _check, viewports: _viewports, ...rest }) => rest);
+
+  if (geminiAnalyses >= GEMINI_MAX_ANALYSES) {
+    return { ok: false, error: `bench Gemini cap reached (${GEMINI_MAX_ANALYSES} analyses)`, analysisMs: 0, captureMs, issues: [], preserved: [] };
+  }
+  geminiAnalyses++;
 
   const started = Date.now();
   const result = await analyzeChanges({
