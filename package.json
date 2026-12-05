@@ -17,7 +17,8 @@
     "e2e": "tsx scripts/e2e.ts",
     "bench:setup": "tsx bench/setup.ts",
     "bench": "tsx bench/run.ts",
-    "bench:analyze": "tsx bench/analyze.ts"
+    "bench:analyze": "tsx bench/analyze.ts",
+    "bench:determinism": "tsx bench/determinism.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

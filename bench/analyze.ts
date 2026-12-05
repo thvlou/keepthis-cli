@@ -108,7 +108,7 @@ for (const cond of conds) {
     "Baseline 무결성": frac(rs.filter((r) => r.baselineIntact).length, rs.length),
     "에이전트 턴 (합계 / 실행당)": `${sum(turns)} / ${(sum(turns) / rs.length).toFixed(1)}`,
     "에이전트 비용 USD (합계)": sum(rs.flatMap((r) => (r.agentRuns ?? []).map((a) => a.costUsd ?? 0))).toFixed(2),
-    "Gemini 호출 수 (실패 포함)": cond === "ext" ? String(sum(rs.map((r) => r.ext?.checks.length ?? 0))) : "0",
+    "Gemini 호출 수 (실패 포함)": cond === "ext" ? String(sum(rs.map((r) => (r.ext?.checks ?? []).filter((c) => c.analysisMs > 0).length))) : "0",
     "Gemini 실패로 제외한 실행": cond === "ext" ? String(extFailed) : "—",
   };
 }

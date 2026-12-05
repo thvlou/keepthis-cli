@@ -60,7 +60,16 @@ export async function extCheck(record: BaselineRecordV2, baselineScreenshot: Uin
   const outcome = await capturePage(browser, record.route, parseViewport(EXT_VIEWPORT));
   await browser.close();
   const captureMs = Date.now() - capStarted;
-  if (!outcome.ok) return { ok: false, error: outcome.reason, analysisMs: 0, captureMs, issues: [], preserved: [] };
+  if (!outcome.ok) {
+    // A page that is still loading is the extension's PAGE_NOT_READY state:
+    // the side panel shows "Intent evaluation unavailable", sends nothing to
+    // Gemini and offers no Fix. That is a completed check with no issues,
+    // not a failure (pilot 2026-12-06: S1 was wrongly excluded and retried).
+    if ("code" in outcome && outcome.code === "PAGE_NOT_READY") {
+      return { ok: true, status: "insufficient_evidence", analysisMs: 0, captureMs, issues: [], preserved: [] };
+    }
+    return { ok: false, error: outcome.reason, analysisMs: 0, captureMs, issues: [], preserved: [] };
+  }
 
   // The extension's guardrails are the user's sentences; it has no code checks.
   const guardrails = record.guardrails
