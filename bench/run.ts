@@ -28,6 +28,7 @@ import {
   DEV,
   MCP_JS,
   RESULTS,
+  RUNS_DIR,
   TEMPLATE,
   WORK,
   applyEdits,
@@ -122,7 +123,7 @@ type AgentRun = {
 };
 
 async function prepareWorkspace(runId: string, cond: Condition): Promise<{ ws: string; mcpConfig: string | null }> {
-  const ws = path.join(WORK, "runs", runId);
+  const ws = path.join(RUNS_DIR, runId);
   await rm(ws, { recursive: true, force: true });
   await copyDir(TEMPLATE, ws);
   // Clean slate for anything a previous run could leave behind.
@@ -248,7 +249,7 @@ async function extLoop(ws: string, mcpConfig: string | null, task: Task, runId: 
     // Retry with a wait, and if it still fails mark the run so analysis
     // leaves it out of the extension's detection numbers.
     let check = await extCheck(record, baselineShot);
-    for (const waitMs of [30_000, 90_000]) {
+    for (const waitMs of [30_000, 90_000, 240_000]) {
       if (check.ok || check.error?.startsWith("bench Gemini cap")) break;
       loop.checks.push(check);
       await new Promise((r) => setTimeout(r, waitMs));

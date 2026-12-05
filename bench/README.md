@@ -46,10 +46,11 @@ npm run bench:analyze            # 가장 최근 배치의 KPI 표
 
 | 이름 | 용도 |
 |---|---|
-| `GEMINI_API_KEY` | `ext` 조건의 Check Changes (확장과 같은 BYOK 키). 없으면 `ext`는 검사를 건너뛴다. 호출이 실패하면 30초·90초 뒤 재시도하고, 그래도 실패한 실행은 확장의 탐지 수치에서 제외한다(놓친 것으로 세지 않음). 파일·로그·결과에 기록하지 않는다 |
+| `GEMINI_API_KEY` | `ext` 조건의 Check Changes (확장과 같은 BYOK 키). 없으면 `ext`는 검사를 건너뛴다. 호출이 실패하면 30초·90초·240초 뒤 재시도하고, 그래도 실패한 실행은 확장의 탐지 수치에서 제외한다(놓친 것으로 세지 않음). 파일·로그·결과에 기록하지 않는다 |
 | `GEMINI_MODEL` | 기본 `gemini-3.6-flash` (확장과 동일) |
 | `BENCH_GEMINI_MAX` | 배치 하나의 Gemini 분석 상한 (기본 200). 키의 프로젝트에 결제가 켜져 있을 때를 대비한 안전장치. 넘으면 그 EXT 검사는 실패로 제외된다 |
 | `CLAUDE_BIN` | `claude` 실행 파일 경로 (Windows 기본: npm 전역 설치 위치의 `claude.exe`) |
+| `BENCH_RUNS_DIR` | 실행별 작업 폴더 위치 (기본 `bench/.work/runs`). **사용자 홈 폴더 밖으로 둔다** (예: `C:\kt-benchuns`). 홈 아래에 두면 Claude Code가 상위 폴더를 거슬러 올라가며 `~/.claude/CLAUDE.md`를 프로젝트 지침으로 읽어, 개인 지침이 피실험 에이전트에 섞인다 |
 | `BENCH_PORT` | 대상 앱 포트 (기본 5199). routeKey에 포트가 들어가므로 실행은 하나씩 순서대로 |
 
 ### 밤에 돌릴 때

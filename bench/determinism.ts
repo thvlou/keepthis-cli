@@ -14,7 +14,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../packages/cli/src/store";
 import type { CheckResult } from "../packages/core/src/index";
-import { CLI_JS, RESULTS, TEMPLATE, WORK, applyEdits, copyDir, loadTasks, runCmd, startAppServer, stopProcess, waitForServer } from "./lib/common";
+import { CLI_JS, RESULTS, RUNS_DIR, TEMPLATE, applyEdits, copyDir, loadTasks, runCmd, startAppServer, stopProcess, waitForServer } from "./lib/common";
 import { extCheck, hasGeminiKey } from "./lib/ext-check";
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -53,7 +53,7 @@ const results: StateResult[] = [];
 
 for (const id of STATES) {
   const task = file.tasks.find((t) => t.id === id)!;
-  const ws = path.join(WORK, "runs", `DET-${id}`);
+  const ws = path.join(RUNS_DIR, `DET-${id}`);
   await rm(ws, { recursive: true, force: true });
   await copyDir(TEMPLATE, ws);
   const page = path.join(ws, "index.html");
@@ -85,7 +85,7 @@ for (const id of STATES) {
     const shot = await readFile(store.p(cap.screenshotPath));
     for (let i = 0; i < N; i++) {
       let c = await extCheck(record, shot);
-      for (const wait of [30_000, 90_000]) {
+      for (const wait of [30_000, 90_000, 240_000]) {
         if (c.ok) break;
         await new Promise((r) => setTimeout(r, wait));
         c = await extCheck(record, shot);

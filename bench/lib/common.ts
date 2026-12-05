@@ -15,6 +15,17 @@ export const TEMPLATE = path.join(WORK, "template");
 export const RESULTS = path.join(BENCH, "results");
 
 /**
+ * Where each run's working copy lives. Claude Code walks up from the agent's
+ * working directory and loads every ancestor's CLAUDE.md and .claude/CLAUDE.md
+ * as project instructions, and --setting-sources does not filter those. Under
+ * the user's home folder that pulls the person's own ~/.claude/CLAUDE.md into
+ * the agent under test (found 2026-12-06 in the night transcripts). Set
+ * BENCH_RUNS_DIR to a folder outside the home tree (e.g. C:\kt-bench\runs)
+ * so the agent sees only the target app.
+ */
+export const RUNS_DIR = process.env.BENCH_RUNS_DIR ?? path.join(WORK, "runs");
+
+/**
  * One fixed port for every run. routeKey includes the origin, so a baseline
  * captured on one port is not found on another — runs are therefore sequential.
  */
