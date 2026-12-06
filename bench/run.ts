@@ -496,3 +496,7 @@ if (plan.sequence && !NO_SEQUENCE) {
 const batch = JSON.parse(await readFile(path.join(batchDir, "batch.json"), "utf8"));
 await writeFile(path.join(batchDir, "batch.json"), JSON.stringify({ ...batch, geminiAnalysesUsed: geminiAnalysesUsed(), finishedAt: new Date().toISOString() }, null, 2));
 console.log(`Done. Results: ${batchDir}\nNext: npm run bench:analyze -- ${batchId}`);
+
+// Exit explicitly: a lingering child handle kept the night v2 process alive for
+// 90 minutes after "Done" (2026-12-06), which stalled the overnight chain.
+process.exit(0);

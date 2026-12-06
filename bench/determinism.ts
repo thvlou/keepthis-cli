@@ -116,3 +116,5 @@ const md = [
 await writeFile(path.join(outDir, "determinism.json"), JSON.stringify({ stamp, n: N, results, rows }, null, 2));
 await writeFile(path.join(outDir, "summary.md"), md + "\n");
 console.log(md);
+
+process.exit(0);
