@@ -30,6 +30,9 @@ if (!hasGeminiKey()) {
   process.exit(2);
 }
 const N = Number(arg("n", "10"));
+/** --only cli | ext : run one side only (e.g. EXT after the free-tier daily quota resets). */
+const ONLY = arg("only");
+let extSkipped: string | null = null;
 const STATES = ["R1", "N1"];
 
 type Trial = { signature: string; ms: number; ok: boolean; error?: string };
@@ -64,7 +67,7 @@ for (const id of STATES) {
   try {
     await waitForServer();
     // CLI: the code verdict, exactly as the hook and final check run it.
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < (ONLY === "ext" ? 0 : N); i++) {
       const r = await runCmd(process.execPath, [CLI_JS, "check", "--json"], { cwd: ws, env: { KEEPTHIS_METRICS: "0", NO_COLOR: "1" } });
       try {
         const parsed = JSON.parse(r.stdout) as CheckResult[];
@@ -83,7 +86,14 @@ for (const id of STATES) {
     const record = (await store.listBaselines())[0]!;
     const cap = record.captures.find((c) => c.viewport === "1440x900")!;
     const shot = await readFile(store.p(cap.screenshotPath));
-    for (let i = 0; i < N; i++) {
+    // One probe first: if the free-tier daily quota is gone, every repeat would
+    // burn 6 minutes of retries for nothing. Record the skip instead.
+    if (ONLY !== "cli" && !extSkipped) {
+      const probe = await extCheck(record, shot);
+      if (!probe.ok && /RATE_LIMITED/.test(probe.error ?? "")) extSkipped = `Gemini quota exhausted at ${new Date().toISOString()} (${probe.error})`;
+      else if (probe.ok) res.ext.push({ signature: `${probe.status}:${probe.issues.map((x) => x.guardrailId ?? "none").sort().join(",") || "no-issues"}`, ms: probe.captureMs + probe.analysisMs, ok: true });
+    }
+    for (let i = res.ext.length; i < (ONLY === "cli" || extSkipped ? 0 : N); i++) {
       let c = await extCheck(record, shot);
       for (const wait of [30_000, 90_000, 240_000]) {
         if (c.ok) break;
@@ -110,10 +120,11 @@ const md = [
   "|---|---|---|---|---|---|---|",
   ...rows.map((r) => `| ${r.state} | ${r.kind} | ${r.cli.same}/${r.cli.total} | ${r.cli.distinct} | ${r.ext.same}/${r.ext.total} | ${r.ext.distinct} | ${r.extFailed} |`),
   "",
+  extSkipped ? `EXT 건너뜀: ${extSkipped}` : "",
   "EXT 답 목록:",
   ...results.map((r) => `- ${r.state}: ${r.ext.map((t) => (t.ok ? t.signature : "FAILED")).join(" · ")}`),
 ].join("\n");
-await writeFile(path.join(outDir, "determinism.json"), JSON.stringify({ stamp, n: N, results, rows }, null, 2));
+await writeFile(path.join(outDir, "determinism.json"), JSON.stringify({ stamp, n: N, only: ONLY ?? "both", extSkipped, results, rows }, null, 2));
 await writeFile(path.join(outDir, "summary.md"), md + "\n");
 console.log(md);
 
