@@ -50,7 +50,8 @@ npm run bench:analyze            # 가장 최근 배치의 KPI 표
 | `GEMINI_MODEL` | 기본 `gemini-3.6-flash` (확장과 동일) |
 | `BENCH_GEMINI_MAX` | 배치 하나의 Gemini 분석 상한 (기본 200). 키의 프로젝트에 결제가 켜져 있을 때를 대비한 안전장치. 넘으면 그 EXT 검사는 실패로 제외된다 |
 | `CLAUDE_BIN` | `claude` 실행 파일 경로 (Windows 기본: npm 전역 설치 위치의 `claude.exe`) |
-| `BENCH_RUNS_DIR` | 실행별 작업 폴더 위치 (기본 `bench/.work/runs`). **사용자 홈 폴더 밖으로 둔다** (예: `C:\kt-benchuns`). 홈 아래에 두면 Claude Code가 상위 폴더를 거슬러 올라가며 `~/.claude/CLAUDE.md`를 프로젝트 지침으로 읽어, 개인 지침이 피실험 에이전트에 섞인다 |
+| `BENCH_RUNS_DIR` | 실행별 작업 폴더 위치 (기본 `bench/.work/runs`). **사용자 홈 폴더 밖으로 둔다** (예: `C:\kt-bench
+uns`). 홈 아래에 두면 Claude Code가 상위 폴더를 거슬러 올라가며 `~/.claude/CLAUDE.md`를 프로젝트 지침으로 읽어, 개인 지침이 피실험 에이전트에 섞인다 |
 | `BENCH_PORT` | 대상 앱 포트 (기본 5199). routeKey에 포트가 들어가므로 실행은 하나씩 순서대로 |
 
 ### 밤에 돌릴 때
@@ -93,6 +94,18 @@ npm run bench:analyze            # 가장 최근 배치의 KPI 표
 | 터미널로 전환, 붙여넣기·전송, 브라우저로 복귀 | 3 |
 
 결과를 읽는 시간은 포함하지 않는다(사람마다 다름). 이 산정이 실제와 맞는지는 실제 확장으로 몇 번 직접 돌려 확인한다.
+
+### 실제 확장으로 돌리기 (`--ext-ui`, 2026-12-09)
+
+산정치를 검증하려고 실제 확장도 자동으로 돌린다. `lib/ext-ui.ts`가 빌드된 확장(`BENCH_EXT_DIST`, 기본 `C:/kt-bench/ext-src/dist`)을 Playwright 내장 Chromium에 올리고(크롬 137+ 정식판은 `--load-extension`을 막음) Side Panel 화면을 실제로 클릭한다.
+
+- Side Panel은 사용자 클릭으로만 열리므로 같은 `sidepanel.html`을 별도 팝업 창으로 연다. 서비스 워커는 "마지막으로 포커스된 창의 활성 탭"에 대해 동작하므로, 클릭 전마다 대상 페이지 창에 포커스를 준다(사람이 페이지 옆 Side Panel을 누르는 것과 같은 상태).
+- 사람 조작은 드라이버가 실제로 한 클릭을 센다: Baseline 저장 · Guardrail 체크 · Done · 페이지 새로고침 · Check Changes · Fix · Copy · (재검사 시) 패널 닫기·열기. 터미널에 붙여넣는 단계만 하네스가 `claude -p --resume`으로 대신하고 3으로 센다.
+- 실행마다 새 브라우저 프로필. Gemini 키는 환경 변수에서 확장 저장소로 바로 넣고 출력·저장하지 않는다.
+
+```bash
+BENCH_RUNS_DIR=C:/kt-bench/runs npm run bench -- --plan night --only R1,R4,N1 --conds ext --ext-ui --no-sequence --go
+```
 
 ### EXT를 실제 Side Panel이 아니라 재현으로 돌리는 이유
 

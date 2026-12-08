@@ -44,6 +44,7 @@ import {
 } from "./lib/common";
 import { EXT_OPS, GEMINI_MAX_ANALYSES, extCheck, geminiAnalysesUsed, hasGeminiKey, type ExtCheck } from "./lib/ext-check";
 import { launchBrowser } from "../packages/cli/src/capture";
+import { EXT_DIST, checkChanges, copyFixes, countedOps, handoff, openSession, reloadTarget, reopenPanel, setBaseline, type UiCheck, type UiSession } from "./lib/ext-ui";
 
 // ---- options ----------------------------------------------------------------
 
@@ -64,6 +65,8 @@ const CONDS = arg("conds")?.split(",") as Condition[] | undefined;
 const KEEP = process.argv.includes("--keep");
 const NO_SEQUENCE = process.argv.includes("--no-sequence");
 const EXT_CYCLES = 2;
+// --ext-ui: drive the real extension's side panel (lib/ext-ui.ts) instead of the Node replay.
+const EXT_UI = process.argv.includes("--ext-ui");
 
 const CLAUDE_BIN =
   process.env.CLAUDE_BIN ??
@@ -276,6 +279,57 @@ async function extLoop(ws: string, mcpConfig: string | null, task: Task, runId: 
   return loop;
 }
 
+/**
+ * The same loop as extLoop, through the real side panel. The person's steps
+ * are clicks the driver actually makes; only the terminal hand-off (paste the
+ * copied prompt into the agent) is done by the harness and counted as 3.
+ */
+async function extLoopUi(s: UiSession, ws: string, mcpConfig: string | null, task: Task, runId: string, sessionId: string | null, agentRuns: AgentRun[]) {
+  const loop = { checks: [] as ExtCheck[], uiChecks: [] as UiCheck[], humanOps: 0, modelOps: 0, fixCycles: 0, handedOver: false, failed: false, driver: "real-ui" };
+  for (let first = true; ; first = false) {
+    await reloadTarget(s); // the agent edited files; the open page still shows the old version
+    if (!first) await reopenPanel(s); // the result screen has no Check Changes button
+    let check = await checkChanges(s);
+    for (const waitMs of [30_000, 90_000, 240_000]) {
+      if (check.ok) break;
+      loop.uiChecks.push(check);
+      await new Promise((r) => setTimeout(r, waitMs));
+      check = await checkChanges(s, "Retry");
+    }
+    loop.uiChecks.push(check);
+    if (!check.ok) {
+      loop.failed = true;
+      break;
+    }
+    loop.modelOps += EXT_OPS.check;
+    if (check.issueCount === 0) break;
+    if (loop.fixCycles >= EXT_CYCLES) {
+      loop.handedOver = true;
+      break;
+    }
+    const prompts = await copyFixes(s);
+    check.issues = prompts;
+    handoff(s);
+    loop.modelOps += EXT_OPS.perIssue * prompts.length + EXT_OPS.handoff;
+    loop.fixCycles++;
+    const run = await agent(ws, "ext", mcpConfig, task, runId, prompts.map((p) => p.fixPrompt).join("\n\n---\n\n"), sessionId ?? undefined);
+    agentRuns.push(run);
+  }
+  loop.humanOps = countedOps(s);
+  // Same shape as the replay's checks so bench:analyze reads both. The UI
+  // cannot split capture from Gemini, so the whole click-to-result time is analysisMs.
+  loop.checks = loop.uiChecks.map((c) => ({
+    ok: c.ok,
+    error: c.error,
+    analysisMs: c.status === "insufficient_evidence" ? 0 : c.checkMs,
+    captureMs: c.status === "insufficient_evidence" ? c.checkMs : 0,
+    status: c.status === "insufficient_evidence" ? "insufficient_evidence" : "ok",
+    issues: c.issues.map((i) => ({ title: i.title, guardrailId: null, severity: "", confidence: "", fixInstruction: i.fixPrompt })),
+    preserved: [],
+  }));
+  return { ...loop, ops: s.ops };
+}
+
 type Final = {
   results: CheckResult[];
   mustViolated: boolean;
@@ -349,13 +403,25 @@ async function runSingle(batchDir: string, task: Task, cond: Condition, rep: num
   const { ws, mcpConfig } = await prepareWorkspace(runId, cond);
   const server = startAppServer(ws);
   const started = Date.now();
+  let ui: UiSession | null = null;
   try {
     await waitForServer();
     const hashBefore = await baselineHash(ws);
+    let uiBaseline: Awaited<ReturnType<typeof setBaseline>> | null = null;
+    if (cond === "ext" && EXT_UI) {
+      // The person sets the extension's baseline on the approved page before asking the agent.
+      ui = await openSession(DEV, `${ws}-chrome-profile`, process.env.GEMINI_API_KEY);
+      uiBaseline = await setBaseline(ui);
+    }
     const agentRuns: AgentRun[] = [];
     const first = await agent(ws, cond, mcpConfig, task, runId, task.prompt);
     agentRuns.push(first);
-    const ext = cond === "ext" ? await extLoop(ws, mcpConfig, task, runId, first.sessionId, agentRuns) : null;
+    const ext =
+      cond !== "ext"
+        ? null
+        : ui
+          ? { ...(await extLoopUi(ui, ws, mcpConfig, task, runId, first.sessionId, agentRuns)), uiBaseline }
+          : await extLoop(ws, mcpConfig, task, runId, first.sessionId, agentRuns);
     const final = await finalCheck(ws, task, runDir, "final");
     const hashAfter = await baselineHash(ws);
     const metrics = await readMetrics(ws);
@@ -389,8 +455,12 @@ async function runSingle(batchDir: string, task: Task, cond: Condition, rep: num
     await writeFile(path.join(runDir, "error.txt"), String((err as Error).stack ?? err));
     console.log(`${runId.padEnd(12)} ERROR ${(err as Error).message}`);
   } finally {
+    if (ui) await ui.ctx.close().catch(() => undefined);
     stopProcess(server);
-    if (!KEEP) await rm(ws, { recursive: true, force: true }).catch(() => undefined);
+    if (!KEEP) {
+      await rm(ws, { recursive: true, force: true }).catch(() => undefined);
+      await rm(`${ws}-chrome-profile`, { recursive: true, force: true }).catch(() => undefined);
+    }
   }
 }
 
@@ -452,7 +522,7 @@ const keepthisSha = (await runCmd("git", ["rev-parse", "--short", "HEAD"], { cwd
 const probe = await launchBrowser();
 const browserVersion = `${probe.browserType().name()} ${probe.version()}`;
 await probe.close();
-const batchId = `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}_${PLAN}_${AGENT}`;
+const batchId = `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}_${PLAN}${EXT_UI ? "-extui" : ""}_${AGENT}`;
 const batchDir = path.join(RESULTS, batchId);
 await mkdir(batchDir, { recursive: true });
 
@@ -475,6 +545,7 @@ await writeFile(
       browser: browserVersion,
       keepthisCommit: keepthisSha,
       templateBaseline: template.baselineHash,
+      extDriver: EXT_UI ? `real side panel (${EXT_DIST})` : "node replay",
       gemini: hasGeminiKey() ? (process.env.GEMINI_MODEL ?? "gemini-3.6-flash") : "not configured — ext runs skip Check Changes",
       geminiMaxAnalyses: GEMINI_MAX_ANALYSES,
       seed: SEED,
