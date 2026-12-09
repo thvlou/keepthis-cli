@@ -31,6 +31,13 @@ Guardrail을 어겼는가     직접 다시 고침                (에이전트�
 
 ---
 
+## 설치
+
+- 직접 설치: [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) (내려받기부터 첫 차단까지 단계별 안내)
+- 에이전트에게 맡기기: [docs/AGENT-INSTALL.md](docs/AGENT-INSTALL.md) (Claude Code에 붙여 넣는 설치 프롬프트)
+
+---
+
 ## 바이브 코딩 중에 쓰는 흐름
 
 ```bash
