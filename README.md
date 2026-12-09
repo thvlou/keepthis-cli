@@ -33,8 +33,55 @@ Guardrail을 어겼는가     직접 다시 고침                (에이전트�
 
 ## 설치
 
-- 직접 설치: [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) (내려받기부터 첫 차단까지 단계별 안내)
-- 에이전트에게 맡기기: [docs/AGENT-INSTALL.md](docs/AGENT-INSTALL.md) (Claude Code에 붙여 넣는 설치 프롬프트)
+Node.js 20 이상이 필요합니다. 아직 npm 배포 전이라 내려받아서 빌드합니다. **설치 경로에 공백이 없어야 합니다.**
+
+### 1. CLI 설치 (복사해서 붙여 넣기)
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/thvlou/keepthis-cli.git C:\tools\keepthis-cli; cd C:\tools\keepthis-cli; npm install; npm run build
+```
+
+**macOS / Linux**
+
+```bash
+git clone https://github.com/thvlou/keepthis-cli.git ~/tools/keepthis-cli && cd ~/tools/keepthis-cli && npm install && npm run build
+```
+
+### 2. 내 프로젝트에 연결 (개발 서버를 켠 상태에서, 내 프로젝트 폴더에서)
+
+**Windows (PowerShell)**
+
+```powershell
+$CLI = "C:/tools/keepthis-cli/packages/cli/dist/cli.js"
+node $CLI init --dev-server http://localhost:5173 --command "node $CLI"
+node $CLI baseline /
+```
+
+**macOS / Linux**
+
+```bash
+CLI="$HOME/tools/keepthis-cli/packages/cli/dist/cli.js"
+node "$CLI" init --dev-server http://localhost:5173 --command "node $CLI"
+node "$CLI" baseline /
+```
+
+`http://localhost:5173`은 내 개발 서버 주소로 바꿉니다. 끝나면 Claude Code를 프로젝트 폴더에서 새로 시작합니다.
+
+### 에이전트에게 맡기기
+
+Claude Code를 내 프로젝트 폴더에서 열고 이렇게 붙여 넣으면 됩니다. 에이전트는 설치·빌드·점검까지만 하고, 연결(`init`)과 기준 승인(`baseline`)은 경로를 채운 명령으로 사람에게 넘깁니다.
+
+```text
+https://github.com/thvlou/keepthis-cli/blob/main/docs/AGENT-INSTALL.md 의 "설치 프롬프트"를 읽고 그대로 따라 KeepThis CLI를 설치해 줘.
+```
+
+### 자세한 안내
+
+- [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md): 준비물부터 첫 차단, 문제 해결, 제거까지 단계별 안내
+- [docs/AGENT-INSTALL.md](docs/AGENT-INSTALL.md): 에이전트용 설치 프롬프트 전문과 MCP 도구
+- [bench/README.md](bench/README.md): 확장과 CLI를 비교한 측정 하네스
 
 ---
 
