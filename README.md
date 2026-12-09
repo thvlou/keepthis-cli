@@ -211,3 +211,13 @@ node /abs/path/keepthis-cli/packages/cli/dist/cli.js baseline /
 - 실사용 수치(자가 수정 성공률, 거짓 차단 비율, 검사 지연)는 아직 측정하지 않았습니다. PRD 12장의 지표는 목표치입니다.
 
 자세한 요구사항은 [PRD.md](PRD.md), 디자인 시스템은 [design.md](design.md), 확장과 공유하는 엔진의 출처는 [packages/core/ORIGIN.md](packages/core/ORIGIN.md).
+
+---
+
+## 글꼴 출처
+
+CLI 워드마크의 글자 모양은 KeepThis 확장의 UI 글꼴에서 가져왔습니다. 글꼴 파일은 이 저장소에 포함하지 않으며, "KeepThis" 8글자를 그린 도트 데이터만 들어 있습니다.
+
+- 둥근모꼴+Fixedsys 1.3 (CACTUS, 길형진, http://cactus.tistory.com/193), Public Domain
+- 원본 둥근모꼴: 김중태
+- Fixedsys Excelsior: Darien Gavin Valentine

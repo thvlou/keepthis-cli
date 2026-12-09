@@ -2,6 +2,9 @@
  * The KeepThis CLI wordmark, drawn in the terminal with half-block cells.
  *
  * Glyphs: "KeepThis" set in DungGeunMo (둥근모꼴), the extension's UI font.
+ * Credit: 둥근모꼴+Fixedsys 1.3 (CACTUS, Kil Hyung-jin, cactus.tistory.com/193),
+ * Public Domain; original 둥근모꼴 by Kim Jung-tae, Fixedsys Excelsior by
+ * Darien Gavin Valentine. The font file itself is not part of this repository.
  * The bitmap below was read from the font's own outlines, not traced: every
  * DungGeunMo glyph sits on a 10-unit grid in a 160-unit em, so one grid
  * square is one pixel of the 16px design and becomes one dot here.
