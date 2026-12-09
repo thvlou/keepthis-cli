@@ -1,5 +1,7 @@
 # KeepThis CLI
 
+<img src="docs/assets/wordmark-terminal.png" alt="KeepThis CLI wordmark in a terminal" width="640">
+
 **Edit with AI. Keep the UX you intended.**
 A UX regression guard for AI-powered UI changes.
 

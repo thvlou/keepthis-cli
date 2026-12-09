@@ -12,13 +12,25 @@ import { runInit } from "./commands/init";
 import { runReport } from "./commands/report";
 import { EXIT, KeepThisError } from "./errors";
 import { c } from "./format";
+import { wordmarkBlock } from "./wordmark";
+
+const VERSION = "0.1.0";
+/** Commands a person runs by hand get the wordmark; check, report and MCP stay quiet. */
+const WORDMARK_COMMANDS = new Set(["init", "baseline", "accept", "doctor"]);
 
 const program = new Command();
 
 program
   .name("keepthis")
   .description("Edit with AI. Keep the UX you intended.\nA UX regression guard for AI-powered UI changes.")
-  .version("0.1.0");
+  .version(VERSION)
+  .addHelpText("beforeAll", () => wordmarkBlock(VERSION))
+  .hook("preAction", (_root, action) => {
+    if (WORDMARK_COMMANDS.has(action.name())) {
+      const block = wordmarkBlock(VERSION);
+      if (block) console.log(block);
+    }
+  });
 
 program
   .command("init")
